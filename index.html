@@ -882,8 +882,6 @@
             <td class="p-3 space-y-1">
               <button type="button" onclick="toggleOrderStatus('${o.id}', 'paid')" class="w-full text-xs px-2 py-1 rounded font-semibold ${o.paid ? 'bg-slate-200 text-slate-700' : 'bg-emerald-700 text-white hover:bg-emerald-800'}">${o.paid ? 'Annuler Payé' : '✓ Valider Paiement'}</button>
               <button type="button" onclick="toggleOrderStatus('${o.id}', 'delivered')" class="w-full text-xs px-2 py-1 rounded font-semibold ${o.delivered ? 'bg-emerald-100 text-emerald-900' : 'bg-brand-gold text-[#0E3B23] hover:bg-[#b8923d]'}">${o.delivered ? '✓ Livré' : 'Marquer Livré'}</button>
-              <button type="button" onclick="toggleOrderStatus('${o.id}', 'paid')" class="w-full text-xs px-2 py-1 rounded font-semibold ${o.paid ? 'bg-slate-200 text-slate-700' : 'bg-emerald-700 text-white hover:bg-emerald-800'}">${o.paid ? 'Annuler Payé' : '✓ Valider Paiement'}</button>
-              <button type="button" onclick="toggleOrderStatus('${o.id}', 'delivered')" class="w-full text-xs px-2 py-1 rounded font-semibold ${o.delivered ? 'bg-emerald-100 text-emerald-900' : 'bg-brand-gold text-[#0E3B23] hover:bg-[#b8923d]'}">${o.delivered ? '✓ Livré' : 'Marquer Livré'}</button>
               <button type="button" onclick="deleteOrder('${o.id}')" class="w-full text-xs px-2 py-1 rounded font-semibold bg-red-600 text-white hover:bg-red-700">🗑️ Effacer</button>
             </td>
           </tr>
