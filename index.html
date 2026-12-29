@@ -315,14 +315,31 @@
 
   <!-- MODAL CODE PIN ADMIN -->
   <div id="pin-modal" class="hidden fixed inset-0 bg-black/60 z-[100] flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl shadow-2xl p-6 w-full max-w-xs border-2 border-brand-gold text-center space-y-4">
-      <h3 class="text-lg font-bold text-brand-green">🔒 Accès Administrateur</h3>
-      <p class="text-xs text-slate-500">Entrez le code PIN pour gérer les commandes et les stocks.</p>
-      <input type="password" id="pin-input" maxlength="12" placeholder="Code PIN" onkeydown="if(event.key==='Enter') verifyPin()" class="w-full border rounded-lg px-3 py-2 text-center text-lg tracking-widest focus:ring-2 focus:ring-[#C9A24B] outline-none" />
-      <p id="pin-error" class="text-xs text-red-600 hidden">Code PIN incorrect.</p>
-      <div class="flex gap-2">
-        <button type="button" onclick="closePinModal()" class="w-1/2 py-2 rounded-lg bg-slate-200 text-slate-700 font-semibold text-sm">Annuler</button>
-        <button type="button" onclick="verifyPin()" class="w-1/2 py-2 rounded-lg bg-brand-green text-brand-gold font-semibold text-sm">Entrer</button>
+    <div class="bg-white rounded-2xl shadow-2xl p-6 w-full max-w-sm border-2 border-brand-gold text-center space-y-4">
+      <div id="pin-login-box" class="space-y-3">
+        <h3 class="text-lg font-bold text-brand-green">🔒 Accès Administrateur</h3>
+        <p class="text-xs text-slate-500">Entrez le code PIN pour gérer les commandes et les stocks.</p>
+        <input type="password" id="pin-input" maxlength="16" placeholder="Code PIN" onkeydown="if(event.key==='Enter') verifyPin()" class="w-full border rounded-lg px-3 py-2 text-center text-lg tracking-widest focus:ring-2 focus:ring-[#C9A24B] outline-none" />
+        <p id="pin-error" class="text-xs text-red-600 hidden"></p>
+        <div class="flex gap-2">
+          <button type="button" onclick="closePinModal()" class="w-1/2 py-2 rounded-lg bg-slate-200 text-slate-700 font-semibold text-sm">Annuler</button>
+          <button type="button" onclick="verifyPin()" class="w-1/2 py-2 rounded-lg bg-brand-green text-brand-gold font-semibold text-sm">Entrer</button>
+        </div>
+        <button type="button" onclick="showPinResetBox()" class="text-xs text-brand-green underline font-semibold">PIN oublié ? Réinitialiser par e-mail</button>
+      </div>
+
+      <div id="pin-reset-box" class="hidden space-y-3 text-left">
+        <h3 class="text-lg font-bold text-brand-green text-center">✉️ Réinitialiser le PIN</h3>
+        <input type="email" id="reset-email" placeholder="Votre e-mail admin" class="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-[#C9A24B] outline-none" />
+        <button type="button" onclick="requestPinReset()" class="w-full py-2 rounded-lg bg-brand-gold text-[#0E3B23] font-bold text-sm">Envoyer le code par e-mail</button>
+
+        <div id="reset-confirm-fields" class="hidden space-y-2 pt-2 border-t">
+          <input type="text" id="reset-code" maxlength="6" placeholder="Code à 6 chiffres" class="w-full border rounded-lg px-3 py-2 text-sm text-center tracking-widest" />
+          <input type="password" id="reset-new-pin" maxlength="16" placeholder="Nouveau PIN (min. 4 caractères)" class="w-full border rounded-lg px-3 py-2 text-sm" />
+          <button type="button" onclick="confirmPinReset()" class="w-full py-2 rounded-lg bg-brand-green text-brand-gold font-bold text-sm">Valider le nouveau PIN</button>
+        </div>
+        <p id="reset-status" class="text-xs text-center text-slate-600"></p>
+        <button type="button" onclick="showPinLoginBox()" class="w-full text-xs text-slate-600 underline text-center">Retour au PIN</button>
       </div>
     </div>
   </div>
@@ -464,22 +481,112 @@
       setTimeout(() => document.getElementById('pin-input').focus(), 80);
     }
 
-    function closePinModal() {
+   function closePinModal() {
       document.getElementById('pin-modal').classList.add('hidden');
     }
 
-    function verifyPin() {
+    function showPinLoginBox() {
+      document.getElementById('pin-reset-box').classList.add('hidden');
+      document.getElementById('pin-login-box').classList.remove('hidden');
+      document.getElementById('reset-status').textContent = "";
+    }
+
+    function showPinResetBox() {
+      document.getElementById('pin-login-box').classList.add('hidden');
+      document.getElementById('pin-reset-box').classList.remove('hidden');
+      document.getElementById('reset-status').textContent = "";
+    }
+
+    async function verifyPin() {
       const val = document.getElementById('pin-input').value.trim();
-      if (val === ADMIN_PIN) {
-        adminUnlocked = true;
-        closePinModal();
-        showTab('admin');
-        fetchOrdersFromGoogleSheets(false);
-      } else {
-        document.getElementById('pin-error').classList.remove('hidden');
+      const errEl = document.getElementById('pin-error');
+      const url = getScriptUrl();
+      errEl.classList.add('hidden');
+
+      if (!val) {
+        errEl.textContent = "Entrez votre code PIN.";
+        errEl.classList.remove('hidden');
+        return;
+      }
+      if (!url) {
+        errEl.textContent = "URL Google Apps Script manquante.";
+        errEl.classList.remove('hidden');
+        return;
+      }
+
+      try {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'verifyAdminPin', pin: val })
+        });
+        const data = await res.json();
+        if (data.ok) {
+          adminUnlocked = true;
+          closePinModal();
+          showTab('admin');
+          fetchOrdersFromGoogleSheets(false);
+        } else {
+          errEl.textContent = data.error || "Code PIN incorrect.";
+          errEl.classList.remove('hidden');
+        }
+      } catch (e) {
+        errEl.textContent = "Vérification impossible (vérifiez le déploiement /exec).";
+        errEl.classList.remove('hidden');
       }
     }
 
+    async function requestPinReset() {
+      const email = document.getElementById('reset-email').value.trim();
+      const statusEl = document.getElementById('reset-status');
+      const url = getScriptUrl();
+      if (!url || !email) return (statusEl.textContent = "Renseignez l'URL /exec et votre e-mail.");
+
+      statusEl.textContent = "Envoi en cours...";
+      try {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'requestPinReset', email })
+        });
+        const data = await res.json();
+        if (data.ok) {
+          document.getElementById('reset-confirm-fields').classList.remove('hidden');
+          statusEl.textContent = "Code envoyé par e-mail (valable 10 min).";
+        } else {
+          statusEl.textContent = data.error || "Échec de l'envoi.";
+        }
+      } catch (e) {
+        statusEl.textContent = "Erreur réseau.";
+      }
+    }
+
+    async function confirmPinReset() {
+      const code = document.getElementById('reset-code').value.trim();
+      const newPin = document.getElementById('reset-new-pin').value.trim();
+      const statusEl = document.getElementById('reset-status');
+      const url = getScriptUrl();
+      if (!url || !code || !newPin) return (statusEl.textContent = "Remplissez le code et le nouveau PIN.");
+
+      statusEl.textContent = "Mise à jour...";
+      try {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'confirmPinReset', code, newPin })
+        });
+        const data = await res.json();
+        if (data.ok) {
+          statusEl.textContent = "PIN mis à jour. Vous pouvez vous connecter.";
+          setTimeout(showPinLoginBox, 1000);
+        } else {
+          statusEl.textContent = data.error || "Code invalide.";
+        }
+      } catch (e) {
+        statusEl.textContent = "Erreur réseau.";
+      }
+    }
+    
     function lockAdmin() {
       clearTimeout(mapResizeTimer);
       adminUnlocked = false;
