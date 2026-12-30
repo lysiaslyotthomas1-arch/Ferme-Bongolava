@@ -985,34 +985,47 @@
       window.open(`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(msg)}`, '_blank');
     }
 
-    function renderOrders() {
+function renderOrders() {
       const tbody = document.getElementById('orders-table');
       if (orders.length === 0) {
         tbody.innerHTML = `<tr><td colspan="7" class="p-4 text-center text-slate-400">Aucune commande pour l'instant.</td></tr>`;
       } else {
-        tbody.innerHTML = orders.map(o => `
-          <tr class="hover:bg-[#F8F6F0]/60 align-top">
-            <td class="p-3"><div class="font-bold text-brand-green">${o.id}</div><div class="text-xs text-slate-500">${o.date}</div></td>
-            <td class="p-3"><div class="font-semibold">${o.name}</div><div class="text-xs text-emerald-800">${o.phone}</div></td>
-            <td class="p-3 text-xs">${o.items}</td>
-            <td class="p-3 font-bold whitespace-nowrap"><div>${o.total.toLocaleString('fr-FR')} Ar</div><div class="text-[10px] font-normal text-slate-500">Liv: ${(o.deliveryFee || 0).toLocaleString('fr-FR')} Ar</div></td>
-            <td class="p-3 text-xs"><div class="font-semibold text-brand-green">${o.zone || ''}</div><div>${o.address}</div>${o.gps ? `<a href="https://www.google.com/maps?q=${o.gps}" target="_blank" class="inline-block mt-1 text-emerald-800 font-semibold underline">🗺️ Ouvrir dans Maps</a>` : ''}</td>
-            <td class="p-3 text-xs"><div class="font-semibold">${o.paymentMethod}</div><div class="text-slate-500">Réf: ${o.paymentRef}</div><span class="inline-block mt-1 px-2 py-0.5 rounded-full text-[11px] font-bold ${o.paid ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">${o.paid ? 'Payé' : 'En attente'}</span></td>
-            <td class="p-3 space-y-1">
-  ${
-    o.paid
-      ? `<div class="w-full text-xs px-2 py-1 rounded font-semibold bg-slate-200 text-slate-500 text-center cursor-not-allowed select-none">✓ Payé</div>`
-      : `<button type="button" onclick="toggleOrderStatus('${o.id}', 'paid')" class="w-full text-xs px-2 py-1 rounded font-semibold bg-emerald-700 text-white hover:bg-emerald-800">✓ Valider Paiement</button>`
-  }
-  ${
-    o.delivered
-      ? `<div class="w-full text-xs px-2 py-1 rounded font-semibold bg-slate-200 text-slate-500 text-center cursor-not-allowed select-none">✓ Livré</div>`
-      : `<button type="button" onclick="toggleOrderStatus('${o.id}', 'delivered')" class="w-full text-xs px-2 py-1 rounded font-semibold bg-brand-gold text-[#0E3B23] hover:bg-[#b8923d]">Marquer Livré</button>`
-  }
-  <button type="button" onclick="deleteOrder('${o.id}')" class="w-full text-xs px-2 py-1 rounded font-semibold bg-red-600 text-white hover:bg-red-700">🗑️ Effacer</button>
-</td>
-          </tr>
-        `).join('');
+        tbody.innerHTML = orders.map(o => {
+          const isPaid = Boolean(o.paid);
+          const isDelivered = Boolean(o.delivered);
+          const canDeliver = isPaid && !isDelivered;
+          const canDelete = !(isPaid && isDelivered);
+
+          const payHtml = isPaid
+            ? `<div class="w-full text-xs px-2 py-1 rounded font-semibold bg-slate-200 text-slate-500 text-center cursor-not-allowed select-none pointer-events-none">✓ Payé</div>`
+            : `<button type="button" onclick="toggleOrderStatus('${o.id}', 'paid')" class="w-full text-xs px-2 py-1 rounded font-semibold bg-emerald-700 text-white hover:bg-emerald-800">✓ Valider Paiement</button>`;
+
+          const deliverHtml = isDelivered
+            ? `<div class="w-full text-xs px-2 py-1 rounded font-semibold bg-slate-200 text-slate-500 text-center cursor-not-allowed select-none pointer-events-none">✓ Livré</div>`
+            : canDeliver
+              ? `<button type="button" onclick="toggleOrderStatus('${o.id}', 'delivered')" class="w-full text-xs px-2 py-1 rounded font-semibold bg-brand-gold text-[#0E3B23] hover:bg-[#b8923d]">Marquer Livré</button>`
+              : `<button type="button" disabled aria-disabled="true" class="w-full text-xs px-2 py-1 rounded font-semibold bg-slate-200 text-slate-400 text-center cursor-not-allowed select-none pointer-events-none">Marquer Livré</button>`;
+
+          const deleteHtml = canDelete
+            ? `<button type="button" onclick="deleteOrder('${o.id}')" class="w-full text-xs px-2 py-1 rounded font-semibold bg-red-600 text-white hover:bg-red-700">🗑️ Effacer</button>`
+            : '';
+
+          return `
+            <tr class="hover:bg-[#F8F6F0]/60 align-top">
+              <td class="p-3"><div class="font-bold text-brand-green">${o.id}</div><div class="text-xs text-slate-500">${o.date}</div></td>
+              <td class="p-3"><div class="font-semibold">${o.name}</div><div class="text-xs text-emerald-800">${o.phone}</div></td>
+              <td class="p-3 text-xs">${o.items}</td>
+              <td class="p-3 font-bold whitespace-nowrap"><div>${o.total.toLocaleString('fr-FR')} Ar</div><div class="text-[10px] font-normal text-slate-500">Liv: ${(o.deliveryFee || 0).toLocaleString('fr-FR')} Ar</div></td>
+              <td class="p-3 text-xs"><div class="font-semibold text-brand-green">${o.zone || ''}</div><div>${o.address}</div>${o.gps ? `<a href="https://www.google.com/maps?q=${o.gps}" target="_blank" class="inline-block mt-1 text-emerald-800 font-semibold underline">🗺️ Ouvrir dans Maps</a>` : ''}</td>
+              <td class="p-3 text-xs"><div class="font-semibold">${o.paymentMethod}</div><div class="text-slate-500">Réf: ${o.paymentRef}</div><span class="inline-block mt-1 px-2 py-0.5 rounded-full text-[11px] font-bold ${isPaid ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">${isPaid ? 'Payé' : 'En attente'}</span></td>
+              <td class="p-3 space-y-1">
+                ${payHtml}
+                ${deliverHtml}
+                ${deleteHtml}
+              </td>
+            </tr>
+          `;
+        }).join('');
       }
       document.getElementById('stat-orders').textContent = orders.length;
       const rev = orders.filter(o => o.paid).reduce((s, o) => s + o.total, 0);
@@ -1020,45 +1033,45 @@
       document.getElementById('stat-pending').textContent = orders.filter(o => !o.paid).length;
     }
 
-   async function toggleOrderStatus(id, field) {
-  const o = orders.find(order => String(order.id) === String(id));
-  if (!o) return;
+    async function toggleOrderStatus(id, field) {
+      const o = orders.find(order => String(order.id) === String(id));
+      if (!o) return;
 
-  if (field === 'paid' && o.paid) return;
-  if (field === 'delivered' && (!o.paid || o.delivered)) return;
+      if (field === 'paid' && o.paid) return;
+      if (field === 'delivered' && (!o.paid || o.delivered)) return;
 
-  o[field] = true;
-  if (typeof pendingOrderUpdates !== 'undefined') {
-    pendingOrderUpdates.set(String(o.id), {
-      paid: Boolean(o.paid),
-      delivered: Boolean(o.delivered),
-      until: Date.now() + 15000
-    });
-  }
+      o[field] = true;
+      if (typeof pendingOrderUpdates !== 'undefined') {
+        pendingOrderUpdates.set(String(o.id), {
+          paid: Boolean(o.paid),
+          delivered: Boolean(o.delivered),
+          until: Date.now() + 15000
+        });
+      }
 
-  saveData();
-  renderOrders();
+      saveData();
+      renderOrders();
 
-  const url = getScriptUrl();
-  if (!url) return;
+      const url = getScriptUrl();
+      if (!url) return;
 
-  try {
-    await fetch(url, {
-      method: 'POST',
-      mode: 'no-cors',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({
-        action: 'updateOrderStatus',
-        orderId: o.id,
-        paid: Boolean(o.paid),
-        delivered: Boolean(o.delivered)
-      })
-    });
-  } catch (err) {
-    console.error("Erreur sync statut:", err);
-  }
-}
-
+      try {
+        await fetch(url, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'updateOrderStatus',
+            orderId: o.id,
+            paid: Boolean(o.paid),
+            delivered: Boolean(o.delivered)
+          })
+        });
+      } catch (err) {
+        console.error("Erreur sync statut:", err);
+      }
+    }
+    
     async function deleteOrder(orderId) {
       if (!confirm(`Supprimer définitivement la commande ${orderId} ?`)) return;
       const url = getScriptUrl();
