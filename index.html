@@ -994,10 +994,18 @@
             <td class="p-3 text-xs"><div class="font-semibold text-brand-green">${o.zone || ''}</div><div>${o.address}</div>${o.gps ? `<a href="https://www.google.com/maps?q=${o.gps}" target="_blank" class="inline-block mt-1 text-emerald-800 font-semibold underline">🗺️ Ouvrir dans Maps</a>` : ''}</td>
             <td class="p-3 text-xs"><div class="font-semibold">${o.paymentMethod}</div><div class="text-slate-500">Réf: ${o.paymentRef}</div><span class="inline-block mt-1 px-2 py-0.5 rounded-full text-[11px] font-bold ${o.paid ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">${o.paid ? 'Payé' : 'En attente'}</span></td>
             <td class="p-3 space-y-1">
-              <button type="button" onclick="toggleOrderStatus('${o.id}', 'paid')" class="w-full text-xs px-2 py-1 rounded font-semibold ${o.paid ? 'bg-slate-200 text-slate-700' : 'bg-emerald-700 text-white hover:bg-emerald-800'}">${o.paid ? 'Annuler Payé' : '✓ Valider Paiement'}</button>
-              <button type="button" onclick="toggleOrderStatus('${o.id}', 'delivered')" class="w-full text-xs px-2 py-1 rounded font-semibold ${o.delivered ? 'bg-emerald-100 text-emerald-900' : 'bg-brand-gold text-[#0E3B23] hover:bg-[#b8923d]'}">${o.delivered ? '✓ Livré' : 'Marquer Livré'}</button>
-              <button type="button" onclick="deleteOrder('${o.id}')" class="w-full text-xs px-2 py-1 rounded font-semibold bg-red-600 text-white hover:bg-red-700">🗑️ Effacer</button>
-            </td>
+  ${
+    o.paid
+      ? `<div class="w-full text-xs px-2 py-1 rounded font-semibold bg-slate-200 text-slate-500 text-center cursor-not-allowed select-none">✓ Payé</div>`
+      : `<button type="button" onclick="toggleOrderStatus('${o.id}', 'paid')" class="w-full text-xs px-2 py-1 rounded font-semibold bg-emerald-700 text-white hover:bg-emerald-800">✓ Valider Paiement</button>`
+  }
+  ${
+    o.delivered
+      ? `<div class="w-full text-xs px-2 py-1 rounded font-semibold bg-slate-200 text-slate-500 text-center cursor-not-allowed select-none">✓ Livré</div>`
+      : `<button type="button" onclick="toggleOrderStatus('${o.id}', 'delivered')" class="w-full text-xs px-2 py-1 rounded font-semibold bg-brand-gold text-[#0E3B23] hover:bg-[#b8923d]">Marquer Livré</button>`
+  }
+  <button type="button" onclick="deleteOrder('${o.id}')" class="w-full text-xs px-2 py-1 rounded font-semibold bg-red-600 text-white hover:bg-red-700">🗑️ Effacer</button>
+</td>
           </tr>
         `).join('');
       }
