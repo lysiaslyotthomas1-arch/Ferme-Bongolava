@@ -1444,34 +1444,121 @@ if (added && typeof syncProductToSheets === 'function') syncProductToSheets(adde
     if (getScriptUrl()) fetchOrdersFromGoogleSheets(false);
     if (isAdminQueryAllowed()) requestAdminAccess();
     
-    (function lockOnAdminExit() {
-      const LOCK_KEY = 'fdb_locked_orders_v1';
-      document.addEventListener('click', (e) => {
-        const el = e.target.closest('button, a, [role="button"]');
-        if (!el) return;
-        const label = (el.textContent || el.getAttribute('aria-label') || '').toLowerCase();
-        if (!label.includes('admin') && !label.includes('fermer') && !label.includes('retour') && !label.includes('exit') && !label.includes('×')) return;
+   (function lockSurvivesAdminExit() {
+      const KEY = 'fdb_locked_orders_v1';
+      let memoryLocks = {};
 
-        setTimeout(() => {
-          try {
-            const locks = JSON.parse(localStorage.getItem(LOCK_KEY) || '{}');
-            document.querySelectorAll('tr').forEach((tr) => {
-              const idCell = tr.querySelector('td');
-              if (!idCell) return;
-              const txt = idCell.textContent || '';
-              const matchId = Object.keys(locks).find((id) => txt.includes(id));
-              if (!matchId) return;
-              const st = locks[matchId];
-              tr.querySelectorAll('button').forEach((btn) => {
-                const b = (btn.textContent || '').toLowerCase();
-                if (st.paid && b.includes('pay')) btn.dataset.lockedPaid = '1';
-                if (st.delivered && b.includes('livr')) btn.dataset.lockedDelivered = '1';
-              });
-            });
-            if (typeof renderOrders === 'function') renderOrders();
-          } catch {}
-        }, 120);
+      const read = () => {
+        try {
+          const parsed = JSON.parse(localStorage.getItem(KEY) || '{}');
+          memoryLocks = { ...memoryLocks, ...parsed };
+        } catch {}
+        return memoryLocks;
+      };
+
+      const write = (map) => {
+        memoryLocks = { ...memoryLocks, ...map };
+        try { localStorage.setItem(KEY, JSON.stringify(memoryLocks)); } catch {}
+      };
+
+      const origRemoveItem = localStorage.removeItem.bind(localStorage);
+      localStorage.removeItem = (k) => (k === KEY ? undefined : origRemoveItem(k));
+
+      const origClear = localStorage.clear.bind(localStorage);
+      localStorage.clear = () => {
+        const backup = JSON.stringify(read());
+        origClear();
+        try { localStorage.setItem(KEY, backup); } catch {}
+      };
+
+      const isTrue = (v) => v === true || /^(true|1|oui)$/i.test(String(v ?? '').trim());
+
+      function syncArray(arr) {
+        if (!Array.isArray(arr)) return;
+        const locks = read();
+        for (const o of arr) {
+          if (!o || o.id == null) continue;
+          const k = String(o.id);
+          const prev = locks[k] || {};
+          const paid = isTrue(o.paid) || isTrue(prev.paid);
+          const delivered = isTrue(o.delivered) || isTrue(prev.delivered);
+          o.paid = paid;
+          o.delivered = delivered;
+          if (paid || delivered) locks[k] = { paid, delivered };
+        }
+        write(locks);
+      }
+
+      function syncDom() {
+        const locks = read();
+        const ids = Object.keys(locks);
+        if (!ids.length) return;
+        document.querySelectorAll('tr, [data-order-id], .order-card, .order-row').forEach((el) => {
+          const id = el.dataset.orderId || ids.find((k) => (el.textContent || '').includes(k));
+          if (!id || !locks[id]) return;
+          const st = locks[id];
+          el.querySelectorAll('button').forEach((btn) => {
+            const t = (btn.textContent || '').toLowerCase();
+            if (st.paid && t.includes('pay')) {
+              btn.disabled = true;
+              btn.dataset.paid = 'true';
+              btn.classList.add('is-paid', 'locked');
+            }
+            if (st.delivered && t.includes('livr')) {
+              btn.disabled = true;
+              btn.dataset.delivered = 'true';
+              btn.classList.add('is-delivered', 'locked');
+            }
+          });
+        });
+      }
+
+      function enforceNow() {
+        if (typeof orders !== 'undefined') syncArray(orders);
+        if (Array.isArray(window.orders)) syncArray(window.orders);
+        syncDom();
+      }
+
+      for (const fnName of ['renderOrders', 'renderAll']) {
+        if (typeof window[fnName] === 'function') {
+          const orig = window[fnName];
+          window[fnName] = function (...args) {
+            enforceNow();
+            const res = orig.apply(this, args);
+            enforceNow();
+            return res;
+          };
+        }
+      }
+
+      document.addEventListener('click', (e) => {
+        const btn = e.target.closest('button');
+        if (!btn) return;
+        const t = (btn.textContent || '').toLowerCase();
+        if (!t.includes('pay') && !t.includes('livr')) return;
+        const row = btn.closest('tr, [data-order-id], .order-card, .order-row');
+        const txt = row?.textContent || '';
+        const locks = read();
+        const list = (typeof orders !== 'undefined' && Array.isArray(orders)) ? orders : (window.orders || []);
+        const found = list.find((o) => o && txt.includes(String(o.id)));
+        if (!found) return;
+        const k = String(found.id);
+        const cur = locks[k] || { paid: false, delivered: false };
+        if (t.includes('pay')) cur.paid = true;
+        if (t.includes('livr')) { cur.paid = true; cur.delivered = true; }
+        locks[k] = cur;
+        write(locks);
+        setTimeout(enforceNow, 0);
+        setTimeout(enforceNow, 150);
+        setTimeout(enforceNow, 500);
       }, true);
+
+      ['click', 'hashchange', 'popstate', 'visibilitychange'].forEach((ev) => {
+        window.addEventListener(ev, () => setTimeout(enforceNow, 80), true);
+      });
+
+      setInterval(enforceNow, 400);
+      enforceNow();
     })();
   </script>
 </body>
