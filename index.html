@@ -1035,51 +1035,147 @@
     }
     
     function renderAdminProducts() {
-      const list = document.getElementById('admin-products-list');
-      if (!list) return;
-      list.innerHTML = products.map(p => `
-        <div class="border border-brand-gold/30 rounded-xl p-3 flex flex-wrap sm:flex-nowrap items-center justify-between bg-[#F8F6F0] gap-2">
-          <div class="flex items-center gap-2 min-w-0">
-            <img src="${p.image || ''}" class="h-10 w-10 rounded-lg object-cover border border-brand-gold/30 flex-shrink-0" onerror="this.src='https://placehold.co/100x100/0E3B23/C9A24B?text=Ice'" />
-            <div class="truncate">
-              <p class="font-bold text-sm text-brand-green truncate">${p.name}</p>
-              <p class="text-xs text-slate-600">${Number(p.price || 0).toLocaleString('fr-FR')} Ar</p>
-            </div>
-          </div>
+  const list = document.getElementById('admin-products-list');
+  if (!list) return;
 
-          <div class="flex items-center gap-1.5 flex-shrink-0 flex-wrap justify-end">
-            <label class="flex items-center gap-1 text-xs text-slate-600">
-              <span>Prix</span>
-              <input
-                type="number"
-                min="0"
-                step="100"
-                inputmode="numeric"
-                value="${p.price}"
-                onchange="setPriceDirect(${p.id}, this.value)"
-                onkeydown="if (event.key === 'Enter') { this.blur(); }"
-                class="qty-input w-24 text-right font-bold text-xs border border-slate-300 rounded px-1.5 py-1 bg-white"
-              />
-            </label>
-
-            <button type="button" onclick="changeStock(${p.id}, -1)" class="w-7 h-7 bg-slate-200 hover:bg-slate-300 rounded font-bold">-</button>
-            <input
-              type="number"
-              min="0"
-              step="1"
-              inputmode="numeric"
-              value="${p.stock}"
-              onchange="setStockDirect(${p.id}, this.value)"
-              onkeydown="if (event.key === 'Enter') { this.blur(); }"
-              class="qty-input w-16 text-center font-bold text-sm border border-slate-300 rounded px-1 py-0.5 bg-white"
+  list.innerHTML = products.map(p => `
+    <div
+      ondragover="event.preventDefault(); this.classList.add('ring-2','ring-brand-gold');"
+      ondragleave="this.classList.remove('ring-2','ring-brand-gold');"
+      ondrop="event.preventDefault(); this.classList.remove('ring-2','ring-brand-gold'); handleProductDrop(${p.id}, event.dataTransfer.files[0]);"
+      class="border border-brand-gold/30 rounded-xl p-3 flex flex-col gap-2 bg-[#F8F6F0] transition"
+    >
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <label class="relative cursor-pointer flex-shrink-0 group" title="Cliquer ou glisser une photo pour changer">
+            <img
+              src="${p.image || ''}"
+              class="h-12 w-12 rounded-lg object-cover border border-brand-gold/30"
+              onerror="this.src='https://placehold.co/100x100/0E3B23/C9A24B?text=Ice'"
             />
-            <button type="button" onclick="changeStock(${p.id}, 1)" class="w-7 h-7 bg-brand-green hover:bg-emerald-900 text-brand-gold rounded font-bold">+</button>
-            <button type="button" onclick="deleteProduct(${p.id})" class="ml-1 text-red-500 hover:text-red-700 font-bold text-sm">🗑️</button>
+            <span class="absolute inset-0 bg-black/50 text-white text-[10px] font-bold rounded-lg flex items-center justify-center opacity-0 group-hover:opacity-100 transition">
+              📷
+            </span>
+            <input
+              type="file"
+              accept="image/*"
+              class="hidden"
+              onchange="if (this.files[0]) handleProductDrop(${p.id}, this.files[0]);"
+            />
+          </label>
+          <div class="min-w-0">
+            <p class="font-bold text-sm text-brand-green truncate">${p.name}</p>
+            <p class="text-xs text-slate-600">${Number(p.price || 0).toLocaleString('fr-FR')} Ar</p>
           </div>
         </div>
-      `).join('');
-    }
+        <button type="button" onclick="deleteProduct(${p.id})" class="text-red-500 hover:text-red-700 font-bold text-sm">🗑️</button>
+      </div>
 
+      <div class="flex items-center gap-1.5 flex-wrap justify-between">
+        <label class="flex items-center gap-1 text-xs text-slate-600">
+          <span>Prix</span>
+          <input
+            type="number"
+            min="0"
+            step="100"
+            inputmode="numeric"
+            value="${p.price}"
+            onchange="setPriceDirect(${p.id}, this.value)"
+            onkeydown="if (event.key === 'Enter') { this.blur(); }"
+            class="qty-input w-24 text-right font-bold text-xs border border-slate-300 rounded px-1.5 py-1 bg-white"
+          />
+        </label>
+
+        <div class="flex items-center gap-1">
+          <button type="button" onclick="changeStock(${p.id}, -1)" class="w-7 h-7 bg-slate-200 hover:bg-slate-300 rounded font-bold">-</button>
+          <input
+            type="number"
+            min="0"
+            step="1"
+            inputmode="numeric"
+            value="${p.stock}"
+            onchange="setStockDirect(${p.id}, this.value)"
+            onkeydown="if (event.key === 'Enter') { this.blur(); }"
+            class="qty-input w-16 text-center font-bold text-sm border border-slate-300 rounded px-1 py-0.5 bg-white"
+          />
+          <button type="button" onclick="changeStock(${p.id}, 1)" class="w-7 h-7 bg-brand-green hover:bg-emerald-900 text-brand-gold rounded font-bold">+</button>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5">
+        <input
+          type="url"
+          value="${p.image || ''}"
+          placeholder="Coller un lien photo (https://...)"
+          onchange="setProductImageUrl(${p.id}, this.value)"
+          class="flex-1 text-xs border border-slate-300 rounded px-2 py-1 bg-white"
+        />
+        <button
+          type="button"
+          onclick="window.open('https://www.pexels.com/search/' + encodeURIComponent('${p.name.replace(/'/g, '')}'), '_blank', 'noopener,noreferrer')"
+          class="px-2 py-1 text-xs font-semibold rounded bg-slate-200 hover:bg-slate-300"
+        >
+          Net
+        </button>
+      </div>
+    </div>
+  `).join('');
+}
+
+function setProductImageUrl(id, rawUrl) {
+  const p = products.find(prod => prod.id === id);
+  if (!p) return;
+  const url = String(rawUrl || '').trim();
+  if (!url) return;
+  p.image = url;
+  saveData();
+  renderAll();
+  if (typeof syncProductToSheets === 'function') syncProductToSheets(p);
+}
+
+function handleProductDrop(id, file) {
+  const p = products.find(prod => prod.id === id);
+  if (!p || !file || !file.type.startsWith('image/')) return;
+
+  const reader = new FileReader();
+  reader.onload = () => {
+    const img = new Image();
+    img.onload = async () => {
+      const maxSize = 600;
+      const scale = Math.min(1, maxSize / Math.max(img.width, img.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(img.width * scale);
+      canvas.height = Math.round(img.height * scale);
+      canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.78);
+      p.image = dataUrl;
+      saveData();
+      renderAll();
+
+      const scriptUrl = typeof getScriptUrl === 'function' ? getScriptUrl() : '';
+      if (scriptUrl) {
+        try {
+          const res = await fetch(scriptUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({ action: 'uploadProductImage', filename: file.name, base64: dataUrl })
+          });
+          const data = await res.json().catch(() => ({}));
+          if (data.ok && data.imageUrl) {
+            p.image = data.imageUrl;
+            saveData();
+            renderAll();
+          }
+        } catch (_) {}
+      }
+      if (typeof syncProductToSheets === 'function') syncProductToSheets(p);
+    };
+    img.src = reader.result;
+  };
+  reader.readAsDataURL(file);
+}
+    
     function addProduct(e) {
       e.preventDefault();
       products.push({
