@@ -1443,6 +1443,36 @@ if (added && typeof syncProductToSheets === 'function') syncProductToSheets(adde
     if (getScriptUrl()) fetchProductsFromSheets();
     if (getScriptUrl()) fetchOrdersFromGoogleSheets(false);
     if (isAdminQueryAllowed()) requestAdminAccess();
+    
+    (function lockOnAdminExit() {
+      const LOCK_KEY = 'fdb_locked_orders_v1';
+      document.addEventListener('click', (e) => {
+        const el = e.target.closest('button, a, [role="button"]');
+        if (!el) return;
+        const label = (el.textContent || el.getAttribute('aria-label') || '').toLowerCase();
+        if (!label.includes('admin') && !label.includes('fermer') && !label.includes('retour') && !label.includes('exit') && !label.includes('×')) return;
+
+        setTimeout(() => {
+          try {
+            const locks = JSON.parse(localStorage.getItem(LOCK_KEY) || '{}');
+            document.querySelectorAll('tr').forEach((tr) => {
+              const idCell = tr.querySelector('td');
+              if (!idCell) return;
+              const txt = idCell.textContent || '';
+              const matchId = Object.keys(locks).find((id) => txt.includes(id));
+              if (!matchId) return;
+              const st = locks[matchId];
+              tr.querySelectorAll('button').forEach((btn) => {
+                const b = (btn.textContent || '').toLowerCase();
+                if (st.paid && b.includes('pay')) btn.dataset.lockedPaid = '1';
+                if (st.delivered && b.includes('livr')) btn.dataset.lockedDelivered = '1';
+              });
+            });
+            if (typeof renderOrders === 'function') renderOrders();
+          } catch {}
+        }, 120);
+      }, true);
+    })();
   </script>
 </body>
 </html>
