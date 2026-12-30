@@ -1016,31 +1016,43 @@
     }
 
    async function toggleOrderStatus(id, field) {
-      const o = orders.find(order => order.id === id);
-      if (!o) return;
-      o[field] = !o[field];
-      saveData();
-      renderOrders();
+  const o = orders.find(order => String(order.id) === String(id));
+  if (!o) return;
 
-      const url = getScriptUrl();
-      if (!url) return;
-      try {
-        await fetch(url, {
-          method: 'POST',
-          mode: 'no-cors',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({
-            action: 'updateOrderStatus',
-            orderId: o.id,
-            paid: Boolean(o.paid),
-            delivered: Boolean(o.delivered)
-          })
-        });
-        setTimeout(() => fetchOrdersFromGoogleSheets(false), 1200);
-      } catch (err) {
-        console.error("Erreur sync statut:", err);
-      }
-    }
+  if (field === 'paid' && o.paid) return;
+  if (field === 'delivered' && (!o.paid || o.delivered)) return;
+
+  o[field] = true;
+  if (typeof pendingOrderUpdates !== 'undefined') {
+    pendingOrderUpdates.set(String(o.id), {
+      paid: Boolean(o.paid),
+      delivered: Boolean(o.delivered),
+      until: Date.now() + 15000
+    });
+  }
+
+  saveData();
+  renderOrders();
+
+  const url = getScriptUrl();
+  if (!url) return;
+
+  try {
+    await fetch(url, {
+      method: 'POST',
+      mode: 'no-cors',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        action: 'updateOrderStatus',
+        orderId: o.id,
+        paid: Boolean(o.paid),
+        delivered: Boolean(o.delivered)
+      })
+    });
+  } catch (err) {
+    console.error("Erreur sync statut:", err);
+  }
+}
 
     async function deleteOrder(orderId) {
       if (!confirm(`Supprimer définitivement la commande ${orderId} ?`)) return;
