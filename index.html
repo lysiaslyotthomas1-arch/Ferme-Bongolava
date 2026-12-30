@@ -427,6 +427,62 @@
       safeStorageSet('bongolava_v2_orders', JSON.stringify(orders));
     }
 
+const LOCKED_ORDERS_KEY = 'fdb_locked_orders_v1';
+
+    function getLockedOrdersMap() {
+      try {
+        return JSON.parse(localStorage.getItem(LOCKED_ORDERS_KEY) || '{}');
+      } catch {
+        return {};
+      }
+    }
+
+    function lockOrderStatus(id, paid, delivered) {
+      const map = getLockedOrdersMap();
+      const key = String(id);
+      const prev = map[key] || { paid: false, delivered: false };
+      map[key] = {
+        paid: Boolean(prev.paid || paid),
+        delivered: Boolean(prev.delivered || delivered)
+      };
+      localStorage.setItem(LOCKED_ORDERS_KEY, JSON.stringify(map));
+    }
+
+    function applyOrderLocks(list) {
+      const map = getLockedOrdersMap();
+      const now = Date.now();
+
+      return (list || []).map(o => {
+        const key = String(o.id);
+        const locked = map[key];
+        const pending = (typeof pendingOrderUpdates !== 'undefined') ? pendingOrderUpdates.get(key) : null;
+        const pendingActive = pending && pending.until > now;
+
+        return {
+          ...o,
+          paid: Boolean(o.paid || (locked && locked.paid) || (pendingActive && pending.paid)),
+          delivered: Boolean(o.delivered || (locked && locked.delivered) || (pendingActive && pending.delivered))
+        };
+      });
+    }
+    
+function normalizeBool(v) {
+  if (typeof v === 'boolean') return v;
+  const s = String(v ?? '').trim().toLowerCase();
+  return s === 'true' || s === '1' || s === 'oui';
+}
+
+function setOrdersSafe(rawList) {
+  const normalized = (rawList || []).map(o => ({
+    ...o,
+    paid: normalizeBool(o.paid),
+    delivered: normalizeBool(o.delivered)
+  }));
+  orders = applyOrderLocks(normalized);
+  saveData();
+  renderOrders();
+}
+    
     async function fetchOrdersFromGoogleSheets(showAlertIfEmpty = false) {
   const url = getScriptUrl();
   const syncText = document.getElementById('sync-status-text');
