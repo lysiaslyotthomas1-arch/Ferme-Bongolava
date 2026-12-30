@@ -427,57 +427,62 @@
       safeStorageSet('bongolava_v2_orders', JSON.stringify(orders));
     }
 
-    async function syncOrderToGoogleSheets(order) {
-      const url = getScriptUrl();
-      if (!url) return;
-      try {
-        await fetch(url, {
-          method: 'POST',
-          mode: 'no-cors',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify(order)
-        });
-        setTimeout(() => fetchOrdersFromGoogleSheets(false), 1200);
-      } catch (err) {
-        console.error("Erreur sync Google Sheets:", err);
-      }
-    }
-
     async function fetchOrdersFromGoogleSheets(showAlertIfEmpty = false) {
-      const url = getScriptUrl();
-      const syncText = document.getElementById('sync-status-text');
-      if (!url) {
-        if (syncText) syncText.textContent = "Mode local actif. Collez l'URL /exec de votre Google Apps Script ci-dessous.";
-        return;
-      }
-      try {
-        const sep = url.includes("?") ? "&" : "?";
-        const res = await fetch(`${url}${sep}action=orders&t=${Date.now()}`);
-        if (!res.ok) throw new Error("HTTP " + res.status);
-        const data = await res.json();
-        if (Array.isArray(data.orders)) {
-          orders = data.orders.map(o => ({
-            ...o,
-            subtotal: Number(o.subtotal) || 0,
-            deliveryFee: Number(o.deliveryFee) || 0,
-            total: Number(o.total) || 0,
-            paid: o.paid === true || o.paid === "TRUE" || o.paid === "true",
-            delivered: o.delivered === true || o.delivered === "TRUE" || o.delivered === "true"
-          }));
-          saveData();
-          renderOrders();
-          if (syncText) {
-            syncText.innerHTML = `<span class="text-emerald-700 font-semibold">✅ Synchronisé avec Google Sheets</span> (${orders.length} commande(s)).`;
-          }
+  const url = getScriptUrl();
+  const syncText = document.getElementById('sync-status-text');
+  if (!url) {
+    if (syncText) syncText.textContent = "Mode local actif. Collez l'URL /exec de votre Google Apps Script ci-dessous.";
+    return;
+  }
+  try {
+    const sep = url.includes("?") ? "&" : "?";
+    const res = await fetch(`${url}${sep}action=orders&t=${Date.now()}`, {
+      cache: 'no-store'
+    });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const data = await res.json();
+    if (Array.isArray(data.orders)) {
+      const now = Date.now();
+      orders = data.orders.map(o => {
+        const id = String(o.id ?? o.orderId ?? '').trim();
+        const pending = typeof pendingOrderUpdates !== 'undefined'
+          ? pendingOrderUpdates.get(id)
+          : null;
+
+        let paid = o.paid === true || o.paid === "TRUE" || o.paid === "true";
+        let delivered = o.delivered === true || o.delivered === "TRUE" || o.delivered === "true";
+
+        if (pending && now < pending.until) {
+          paid = paid || Boolean(pending.paid);
+          delivered = delivered || Boolean(pending.delivered);
+        } else if (pending) {
+          pendingOrderUpdates.delete(id);
         }
-      } catch (err) {
-        console.error("Erreur lecture Google Sheets:", err);
-        if (syncText) {
-          syncText.innerHTML = `<span class="text-amber-700 font-semibold">⚠️ Lecture distante impossible</span> — vérifiez l'URL /exec et l'accès « Tout le monde ».`;
-        }
-        if (showAlertIfEmpty) alert("Impossible de lire Google Sheets. Vérifiez votre URL /exec.");
+
+        return {
+          ...o,
+          id,
+          subtotal: Number(o.subtotal) || 0,
+          deliveryFee: Number(o.deliveryFee) || 0,
+          total: Number(o.total) || 0,
+          paid,
+          delivered
+        };
+      });
+      saveData();
+      renderOrders();
+      if (syncText) {
+        syncText.innerHTML = `<span class="text-emerald-700 font-semibold">✅ Synchronisé avec Google Sheets</span> (${orders.length} commande(s)).`;
       }
     }
+  } catch (err) {
+    console.error("Erreur lecture Google Sheets:", err);
+    if (syncText) {
+      syncText.innerHTML = `<span class="text-amber-700 font-semibold">⚠️ Lecture distante impossible</span> — vérifiez l'URL /exec et l'accès « Tout le monde ».`;
+    }
+    if (showAlertIfEmpty) alert("Impossible de lire Google Sheets. Vérifiez votre URL /exec.");
+  }
+}
 
     function requestAdminAccess() {
       if (!isAdminQueryAllowed()) return showTab('boutique');
