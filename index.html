@@ -1035,7 +1035,16 @@
           </div>
           <div class="flex items-center gap-1.5 flex-shrink-0">
             <button type="button" onclick="changeStock(${p.id}, -1)" class="w-7 h-7 bg-slate-200 hover:bg-slate-300 rounded font-bold">-</button>
-            <span class="w-7 text-center font-bold text-sm">${p.stock}</span>
+            <input
+              type="number"
+              min="0"
+              step="1"
+              inputmode="numeric"
+              value="${p.stock}"
+              onchange="setStockDirect(${p.id}, this.value)"
+              onkeydown="if (event.key === 'Enter') { this.blur(); }"
+              class="qty-input w-20 text-center font-bold text-sm border border-slate-300 rounded px-1 py-0.5"
+            />
             <button type="button" onclick="changeStock(${p.id}, 1)" class="w-7 h-7 bg-brand-green hover:bg-emerald-900 text-brand-gold rounded font-bold">+</button>
             <button type="button" onclick="deleteProduct(${p.id})" class="ml-1 text-red-500 hover:text-red-700 font-bold text-sm">🗑️</button>
           </div>
@@ -1062,6 +1071,15 @@
       if (p) { p.stock = Math.max(0, p.stock + delta); saveData(); renderAll(); }
     }
 
+    function setStockDirect(id, rawValue) {
+      const p = products.find(prod => prod.id === id);
+      if (!p) return;
+      const num = Math.max(0, parseInt(rawValue, 10) || 0);
+      p.stock = num;
+      saveData();
+      renderAll();
+    }
+      
     function deleteProduct(id) {
       if (!confirm("Supprimer ce parfum ?")) return;
       products = products.filter(p => p.id !== id);
