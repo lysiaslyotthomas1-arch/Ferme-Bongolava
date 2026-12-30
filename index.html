@@ -1036,13 +1036,32 @@
     
     function renderAdminProducts() {
       const list = document.getElementById('admin-products-list');
+      if (!list) return;
       list.innerHTML = products.map(p => `
-        <div class="border border-brand-gold/30 rounded-xl p-3 flex items-center justify-between bg-[#F8F6F0] gap-2">
+        <div class="border border-brand-gold/30 rounded-xl p-3 flex flex-wrap sm:flex-nowrap items-center justify-between bg-[#F8F6F0] gap-2">
           <div class="flex items-center gap-2 min-w-0">
             <img src="${p.image || ''}" class="h-10 w-10 rounded-lg object-cover border border-brand-gold/30 flex-shrink-0" onerror="this.src='https://placehold.co/100x100/0E3B23/C9A24B?text=Ice'" />
-            <div class="truncate"><p class="font-bold text-sm text-brand-green truncate">${p.name}</p><p class="text-xs text-slate-600">${p.price.toLocaleString('fr-FR')} Ar</p></div>
+            <div class="truncate">
+              <p class="font-bold text-sm text-brand-green truncate">${p.name}</p>
+              <p class="text-xs text-slate-600">${Number(p.price || 0).toLocaleString('fr-FR')} Ar</p>
+            </div>
           </div>
-          <div class="flex items-center gap-1.5 flex-shrink-0">
+
+          <div class="flex items-center gap-1.5 flex-shrink-0 flex-wrap justify-end">
+            <label class="flex items-center gap-1 text-xs text-slate-600">
+              <span>Prix</span>
+              <input
+                type="number"
+                min="0"
+                step="100"
+                inputmode="numeric"
+                value="${p.price}"
+                onchange="setPriceDirect(${p.id}, this.value)"
+                onkeydown="if (event.key === 'Enter') { this.blur(); }"
+                class="qty-input w-24 text-right font-bold text-xs border border-slate-300 rounded px-1.5 py-1 bg-white"
+              />
+            </label>
+
             <button type="button" onclick="changeStock(${p.id}, -1)" class="w-7 h-7 bg-slate-200 hover:bg-slate-300 rounded font-bold">-</button>
             <input
               type="number"
@@ -1052,7 +1071,7 @@
               value="${p.stock}"
               onchange="setStockDirect(${p.id}, this.value)"
               onkeydown="if (event.key === 'Enter') { this.blur(); }"
-              class="qty-input w-20 text-center font-bold text-sm border border-slate-300 rounded px-1 py-0.5"
+              class="qty-input w-16 text-center font-bold text-sm border border-slate-300 rounded px-1 py-0.5 bg-white"
             />
             <button type="button" onclick="changeStock(${p.id}, 1)" class="w-7 h-7 bg-brand-green hover:bg-emerald-900 text-brand-gold rounded font-bold">+</button>
             <button type="button" onclick="deleteProduct(${p.id})" class="ml-1 text-red-500 hover:text-red-700 font-bold text-sm">🗑️</button>
@@ -1066,8 +1085,8 @@
       products.push({
         id: Date.now(),
         name: document.getElementById('prod-name').value.trim(),
-        price: parseInt(document.getElementById('prod-price').value),
-        stock: parseInt(document.getElementById('prod-stock').value),
+        price: Math.max(0, parseInt(document.getElementById('prod-price').value, 10) || 0),
+        stock: Math.max(0, parseInt(document.getElementById('prod-stock').value, 10) || 0),
         image: document.getElementById('prod-img').value.trim() || "https://placehold.co/400x300/0E3B23/C9A24B?text=Esquimau"
       });
       e.target.reset();
@@ -1075,9 +1094,24 @@
       renderAll();
     }
 
+    function setPriceDirect(id, rawValue) {
+      const p = products.find(prod => prod.id === id);
+      if (!p) return;
+      const num = Math.max(0, parseInt(rawValue, 10) || 0);
+      p.price = num;
+      saveData();
+      renderAll();
+      syncProductToSheets(p);
+    }
+
     function changeStock(id, delta) {
       const p = products.find(prod => prod.id === id);
-      if (p) { p.stock = Math.max(0, p.stock + delta); saveData(); renderAll(); }
+      if (p) {
+        p.stock = Math.max(0, p.stock + delta);
+        saveData();
+        renderAll();
+        syncProductToSheets(p);
+      }
     }
 
     function setStockDirect(id, rawValue) {
@@ -1087,13 +1121,29 @@
       p.stock = num;
       saveData();
       renderAll();
+      syncProductToSheets(p);
     }
-      
+
     function deleteProduct(id) {
       if (!confirm("Supprimer ce parfum ?")) return;
       products = products.filter(p => p.id !== id);
       saveData();
       renderAll();
+    }
+
+    async function syncProductToSheets(product) {
+      const url = typeof getScriptUrl === 'function' ? getScriptUrl() : '';
+      if (!url) return;
+      try {
+        await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'updateProduct',
+            product: { id: product.id, name: product.name, price: product.price, stock: product.stock }
+          })
+        });
+      } catch (_) {}
     }
 
     function exportCSV() {
