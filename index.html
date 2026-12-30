@@ -1007,9 +1007,31 @@
       document.getElementById('stat-pending').textContent = orders.filter(o => !o.paid).length;
     }
 
-    function toggleOrderStatus(id, field) {
+   async function toggleOrderStatus(id, field) {
       const o = orders.find(order => order.id === id);
-      if (o) { o[field] = !o[field]; saveData(); renderOrders(); }
+      if (!o) return;
+      o[field] = !o[field];
+      saveData();
+      renderOrders();
+
+      const url = getScriptUrl();
+      if (!url) return;
+      try {
+        await fetch(url, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'updateOrderStatus',
+            orderId: o.id,
+            paid: Boolean(o.paid),
+            delivered: Boolean(o.delivered)
+          })
+        });
+        setTimeout(() => fetchOrdersFromGoogleSheets(false), 1200);
+      } catch (err) {
+        console.error("Erreur sync statut:", err);
+      }
     }
 
     async function deleteOrder(orderId) {
